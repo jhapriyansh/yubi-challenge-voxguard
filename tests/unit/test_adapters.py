@@ -77,3 +77,147 @@ def test_adapt_text_handles_malformed_lines_safely() -> None:
     out = adapt_text("{bad json\n", fmt=InputFormat.TRANSCRIPT)
     assert not out.events
     assert len(out.dead_letters) == 1
+
+
+def test_coerce_ts_edge_cases() -> None:
+    """Test coerce_ts with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.adapters.common import coerce_ts
+
+    base_ts = datetime(2026, 1, 1, 9, 0, 0, tzinfo=UTC)
+
+    # Valid RFC 3339 string
+    assert coerce_ts("2026-01-01T09:00:00.000+00:00", 0, base_ts) == "2026-01-01T09:00:00.000+00:00"
+    assert coerce_ts("2026-01-01T09:00:00Z", 0, base_ts) == "2026-01-01T09:00:00Z"
+
+    # Empty string -> synthesize
+    assert coerce_ts("", 0, base_ts) == "2026-01-01T09:00:00.000+00:00"
+    assert coerce_ts("   ", 0, base_ts) == "2026-01-01T09:00:00.000+00:00"
+
+    # None -> synthesize
+    assert coerce_ts(None, 0, base_ts) == "2026-01-01T09:00:00.000+00:00"
+
+    # Non-string -> synthesize
+    assert coerce_ts(123, 0, base_ts) == "2026-01-01T09:00:00.000+00:00"
+
+    # Sequence stepping
+    assert coerce_ts("", 1, base_ts) == "2026-01-01T09:00:01.000+00:00"
+    assert coerce_ts("", 5, base_ts) == "2026-01-01T09:00:05.000+00:00"
+
+
+def test_parse_base_ts_edge_cases() -> None:
+    """Test parse_base_ts with various edge cases."""
+    from voxguard.schema.adapters.common import parse_base_ts
+
+    # Valid ISO format
+    metadata = {"start_ts": "2026-01-01T09:00:00.000+00:00"}
+    result = parse_base_ts(metadata)
+    assert result.isoformat() == "2026-01-01T09:00:00+00:00"
+
+    # Z suffix
+    metadata = {"ts": "2026-01-01T09:00:00Z"}
+    result = parse_base_ts(metadata)
+    assert result.isoformat() == "2026-01-01T09:00:00+00:00"
+
+    # Invalid format -> fallback
+    metadata = {"start_ts": "not a date"}
+    result = parse_base_ts(metadata)
+    assert result.isoformat() == "2026-01-01T09:00:00+00:00"
+
+    # Missing -> fallback
+    metadata = {}
+    result = parse_base_ts(metadata)
+    assert result.isoformat() == "2026-01-01T09:00:00+00:00"
+
+    # Empty string -> fallback
+    metadata = {"start_ts": ""}
+    result = parse_base_ts(metadata)
+    assert result.isoformat() == "2026-01-01T09:00:00+00:00"
+
+
+def test_coerce_object_edge_cases() -> None:
+    """Test coerce_object with various edge cases."""
+    from voxguard.schema.adapters.common import coerce_object
+
+    # Dict input
+    assert coerce_object({"a": 1}) == {"a": 1}
+
+    # Valid JSON string
+    assert coerce_object('{"b": 2}') == {"b": 2}
+
+    # Invalid JSON string -> raw_text
+    result = coerce_object("{invalid json")
+    assert result == {"raw_text": "{invalid json"}
+
+    # JSON string that's not a dict
+    assert coerce_object('"just a string"') == {"value": "just a string"}
+    assert coerce_object("42") == {"value": 42}
+    assert coerce_object("true") == {"value": True}
+    assert coerce_object("[1, 2, 3]") == {"value": [1, 2, 3]}
+
+    # None input
+    assert coerce_object(None) == {}
+
+    # Other types
+    assert coerce_object(123) == {"value": 123}
+    assert coerce_object(True) == {"value": True}
+
+
+def test_build_call_started_dict_defaults() -> None:
+    """Test build_call_started_dict with minimal metadata."""
+
+    from voxguard.schema.adapters.common import build_call_started_dict, parse_base_ts
+
+    base_ts = parse_base_ts({})
+    ts_raw = base_ts.isoformat(timespec="milliseconds")
+
+    # Minimal metadata
+    result = build_call_started_dict("test-call", {}, ts_raw)
+    assert result["schema_version"] == 1
+    assert result["call_id"] == "test-call"
+    assert result["seq"] == 0
+    assert result["type"] == "call_started"
+    assert result["customer_id"] == "cust-test-call"
+    assert result["loan_id"] == "loan-test-call"
+    assert result["campaign"] == "imported_transcript"
+    assert result["agent_version"] == "external"
+    assert result["customer_tz"] == "Asia/Kolkata"
+    assert result["preferred_language"] == "en-IN"
+    assert result["crm"]["emi_amount"] == 0.0
+    assert result["flags"]["person_confirmed"] is True
+
+
+def test_build_call_ended_dict() -> None:
+    """Test build_call_ended_dict."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.adapters.common import build_call_ended_dict
+
+    base_ts = datetime(2026, 1, 1, 9, 0, 0, tzinfo=UTC)
+    ts_raw = base_ts.isoformat(timespec="milliseconds")
+
+    result = build_call_ended_dict("test-call", 5, ts_raw, "transfer")
+    assert result["schema_version"] == 1
+    assert result["call_id"] == "test-call"
+    assert result["seq"] == 5
+    assert result["type"] == "call_ended"
+    assert result["reason"] == "transfer"
+
+
+def test_ensure_utc_iso() -> None:
+    """Test ensure_utc_iso."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.adapters.common import ensure_utc_iso
+
+    dt = datetime(2026, 1, 1, 9, 0, 0, tzinfo=UTC)
+    result = ensure_utc_iso(dt)
+    assert result == "2026-01-01T09:00:00.000+00:00"
+
+    # Non-UTC timezone
+    from datetime import timedelta, timezone
+
+    dt_pst = datetime(2026, 1, 1, 1, 0, 0, tzinfo=timezone(timedelta(hours=-8)))
+    result = ensure_utc_iso(dt_pst)
+    assert result == "2026-01-01T09:00:00.000+00:00"

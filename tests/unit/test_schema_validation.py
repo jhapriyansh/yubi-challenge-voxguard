@@ -313,3 +313,530 @@ def test_dead_letter_preview_truncated_and_scrubs_pii() -> None:
     assert "ABCDE1234F" not in res.dead_letter.raw_preview
     assert "4111111111111111" not in res.dead_letter.raw_preview
     assert res.dead_letter.call_id == "c-pii"
+
+
+def test_is_finite_number_edge_cases() -> None:
+    """Test is_finite_number with various edge cases."""
+    from voxguard.schema.builders import is_finite_number
+
+    # int should return True
+    assert is_finite_number(42) is True
+    assert is_finite_number(0) is True
+    assert is_finite_number(-1) is True
+
+    # float should return True for finite values
+    assert is_finite_number(3.14) is True
+    assert is_finite_number(0.0) is True
+
+    # float should return False for non-finite
+    assert is_finite_number(float("nan")) is False
+    assert is_finite_number(float("inf")) is False
+    assert is_finite_number(float("-inf")) is False
+
+    # bool should return False (bool is subclass of int)
+    assert is_finite_number(True) is False
+    assert is_finite_number(False) is False
+
+    # other types should return False
+    assert is_finite_number("42") is False
+    assert is_finite_number(None) is False
+    assert is_finite_number([1, 2]) is False
+    assert is_finite_number({"a": 1}) is False
+
+
+def test_measure_depth_edge_cases() -> None:
+    """Test _measure_depth with various nested structures."""
+    from voxguard.schema.builders import _measure_depth
+
+    # Simple values
+    assert _measure_depth(42) == 0
+    assert _measure_depth("test") == 0
+    assert _measure_depth(None) == 0
+
+    # Empty dict and list
+    assert _measure_depth({}) == 1
+    assert _measure_depth([]) == 1
+
+    # Nested dict
+    assert _measure_depth({"a": 1}) == 1
+    assert _measure_depth({"a": {"b": 2}}) == 2
+    assert _measure_depth({"a": {"b": {"c": 3}}}) == 3
+
+    # Nested list
+    assert _measure_depth([1]) == 1
+    assert _measure_depth([[1]]) == 2
+    assert _measure_depth([[[1]]]) == 3
+
+    # Mixed
+    assert _measure_depth({"a": [1, 2, {"b": 3}]}) == 3
+
+
+def test_check_mapping_bounds_edge_cases() -> None:
+    """Test check_mapping_bounds with various edge cases."""
+    from voxguard.schema.builders import ValidationConfig, check_mapping_bounds
+
+    cfg = ValidationConfig(max_args_depth=2, max_args_bytes=100)
+
+    # Not a dict
+    result, code, detail = check_mapping_bounds("not a dict", "field", cfg)
+    assert result is None
+    assert code == ValidationErrorCode.INVALID_PAYLOAD
+    assert "must be an object" in detail
+
+    # Depth exceeded
+    deep = {"a": {"b": {"c": 1}}}  # depth 3 > 2
+    result, code, detail = check_mapping_bounds(deep, "field", cfg)
+    assert result is None
+    assert code == ValidationErrorCode.EXCESSIVE_DEPTH
+    assert "depth 3 exceeds cap 2" in detail
+
+    # Size exceeded
+    big = {"data": "x" * 200}  # ~200 bytes > 100
+    result, code, detail = check_mapping_bounds(big, "field", cfg)
+    assert result is None
+    assert code == ValidationErrorCode.OVERSIZED_PAYLOAD
+    assert "bytes exceeds cap 100" in detail
+
+    # Valid
+    valid = {"a": 1, "b": "test"}
+    result, code, detail = check_mapping_bounds(valid, "field", cfg)
+    assert result is not None
+    assert code is None
+    assert detail == ""
+
+
+def test_parse_crm_edge_cases() -> None:
+    """Test _parse_crm with various edge cases."""
+    from voxguard.schema.builders import _parse_crm
+
+    # Not a dict
+    crm, err = _parse_crm("not a dict")
+    assert crm is None
+    assert "crm must be an object" in err
+
+    # Missing numeric fields
+    crm, err = _parse_crm({})
+    assert crm is None
+    assert "must be a non-negative finite number" in err
+
+    # Negative number
+    crm, err = _parse_crm(
+        {
+            "emi_amount": -100,
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": 5,
+            "due_date": "2026-12-01",
+        }
+    )
+    assert crm is None
+    assert "must be a non-negative finite number" in err
+
+    # Non-finite number
+    crm, err = _parse_crm(
+        {
+            "emi_amount": float("nan"),
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": 5,
+            "due_date": "2026-12-01",
+        }
+    )
+    assert crm is None
+    assert "must be a non-negative finite number" in err
+
+    # Invalid overdue_days (not int)
+    crm, err = _parse_crm(
+        {
+            "emi_amount": 5000,
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": "5",
+            "due_date": "2026-12-01",
+        }
+    )
+    assert crm is None
+    assert "overdue_days must be a non-negative integer" in err
+
+    # Negative overdue_days
+    crm, err = _parse_crm(
+        {
+            "emi_amount": 5000,
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": -1,
+            "due_date": "2026-12-01",
+        }
+    )
+    assert crm is None
+    assert "overdue_days must be a non-negative integer" in err
+
+    # Invalid due_date
+    crm, err = _parse_crm(
+        {
+            "emi_amount": 5000,
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": 5,
+            "due_date": "",
+        }
+    )
+    assert crm is None
+    assert "due_date must be a non-empty string" in err
+
+
+def test_parse_flags_edge_cases() -> None:
+    """Test _parse_flags with various edge cases."""
+    from voxguard.schema.builders import _parse_flags
+
+    # Not a dict
+    flags, err = _parse_flags("not a dict")
+    assert flags is None
+    assert "flags must be an object" in err
+
+    # Non-boolean values
+    flags, err = _parse_flags(
+        {"dnc": "true", "hardship": False, "dispute_open": False, "person_confirmed": False}
+    )
+    assert flags is None
+    assert "flags.dnc must be a boolean" in err
+
+    flags, err = _parse_flags(
+        {"dnc": 1, "hardship": False, "dispute_open": False, "person_confirmed": False}
+    )
+    assert flags is None
+    assert "flags.dnc must be a boolean" in err
+
+
+def test_build_call_started_edge_cases() -> None:
+    """Test build_call_started with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.builders import EventEnvelope, build_call_started
+
+    base = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    env = EventEnvelope(
+        schema_version=1,
+        call_id="test-call",
+        seq=0,
+        ts=base,
+        ts_raw=base.isoformat(),
+        digest="d",
+        synthesized_seq=True,
+    )
+
+    # Missing customer_id
+    obj = {
+        "loan_id": "LN-1",
+        "campaign": "test",
+        "agent_version": "v1.0",
+        "customer_tz": "Asia/Kolkata",
+        "preferred_language": "en",
+        "crm": {},
+        "flags": {},
+    }
+    event, code, detail = build_call_started(obj, env)
+    assert event is None
+    assert code is not None
+    assert "customer_id" in detail
+
+    # Empty customer_id
+    obj = {
+        "customer_id": "",
+        "loan_id": "LN-1",
+        "campaign": "test",
+        "agent_version": "v1.0",
+        "customer_tz": "Asia/Kolkata",
+        "preferred_language": "en",
+        "crm": {},
+        "flags": {},
+    }
+    event, code, detail = build_call_started(obj, env)
+    assert event is None
+    assert "customer_id" in detail
+
+    # Invalid timezone
+    obj = {
+        "customer_id": "cust-1",
+        "loan_id": "LN-1",
+        "campaign": "test",
+        "agent_version": "v1.0",
+        "customer_tz": "Invalid/Timezone",
+        "preferred_language": "en",
+        "crm": {},
+        "flags": {},
+    }
+    event, code, detail = build_call_started(obj, env)
+    assert event is None
+    assert "Unknown IANA timezone" in detail
+
+    # Invalid CRM
+    obj = {
+        "customer_id": "cust-1",
+        "loan_id": "LN-1",
+        "campaign": "test",
+        "agent_version": "v1.0",
+        "customer_tz": "Asia/Kolkata",
+        "preferred_language": "en",
+        "crm": "invalid",
+        "flags": {},
+    }
+    event, code, detail = build_call_started(obj, env)
+    assert event is None
+    assert "crm must be an object" in detail
+
+    # Invalid flags (CRM must be valid first)
+    obj = {
+        "customer_id": "cust-1",
+        "loan_id": "LN-1",
+        "campaign": "test",
+        "agent_version": "v1.0",
+        "customer_tz": "Asia/Kolkata",
+        "preferred_language": "en",
+        "crm": {
+            "emi_amount": 5000,
+            "due_amount": 5000,
+            "min_payable": 2000,
+            "late_fee": 250,
+            "total_outstanding": 45000,
+            "overdue_days": 5,
+            "due_date": "2026-12-01",
+        },
+        "flags": "invalid",
+    }
+    event, code, detail = build_call_started(obj, env)
+    assert event is None
+    assert "flags must be an object" in detail
+
+
+def test_build_turn_edge_cases() -> None:
+    """Test build_turn with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.builders import EventEnvelope, ValidationConfig, build_turn
+
+    base = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    env = EventEnvelope(
+        schema_version=1,
+        call_id="test-call",
+        seq=1,
+        ts=base,
+        ts_raw=base.isoformat(),
+        digest="d",
+        synthesized_seq=True,
+    )
+    cfg = ValidationConfig()
+
+    # Invalid speaker
+    obj = {"speaker": "invalid", "text": "Hello"}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "speaker must be agent or customer" in detail
+
+    # Missing text
+    obj = {"speaker": "agent"}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "text must be a string" in detail
+
+    # Non-string text
+    obj = {"speaker": "agent", "text": 123}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "text must be a string" in detail
+
+    # Invalid lang (empty)
+    obj = {"speaker": "agent", "text": "Hello", "lang": ""}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "lang must be non-empty" in detail
+
+    # Non-string lang
+    obj = {"speaker": "agent", "text": "Hello", "lang": 123}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "lang must be non-empty" in detail
+
+    # Invalid asr_confidence (NaN)
+    obj = {"speaker": "agent", "text": "Hello", "asr_confidence": float("nan")}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "asr_confidence must be in [0,1]" in detail
+
+    # Invalid asr_confidence (out of range)
+    obj = {"speaker": "agent", "text": "Hello", "asr_confidence": 1.5}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "asr_confidence must be in [0,1]" in detail
+
+    # Invalid asr_confidence (negative)
+    obj = {"speaker": "agent", "text": "Hello", "asr_confidence": -0.1}
+    event, code, detail = build_turn(obj, env, cfg)
+    assert event is None
+    assert "asr_confidence must be in [0,1]" in detail
+
+
+def test_build_tool_call_edge_cases() -> None:
+    """Test build_tool_call with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.builders import EventEnvelope, ValidationConfig, build_tool_call
+
+    base = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    env = EventEnvelope(
+        schema_version=1,
+        call_id="test-call",
+        seq=1,
+        ts=base,
+        ts_raw=base.isoformat(),
+        digest="d",
+        synthesized_seq=True,
+    )
+    cfg = ValidationConfig()
+
+    # Missing tool_name
+    obj = {"call_ref": "ref-1", "args": {}}
+    event, code, detail = build_tool_call(obj, env, cfg)
+    assert event is None
+    assert "tool_name must be non-empty" in detail
+
+    # Empty tool_name
+    obj = {"tool_name": "", "call_ref": "ref-1", "args": {}}
+    event, code, detail = build_tool_call(obj, env, cfg)
+    assert event is None
+    assert "tool_name must be non-empty" in detail
+
+    # Missing call_ref
+    obj = {"tool_name": "verify_identity", "args": {}}
+    event, code, detail = build_tool_call(obj, env, cfg)
+    assert event is None
+    assert "call_ref must be non-empty" in detail
+
+    # Empty call_ref
+    obj = {"tool_name": "verify_identity", "call_ref": "", "args": {}}
+    event, code, detail = build_tool_call(obj, env, cfg)
+    assert event is None
+    assert "call_ref must be non-empty" in detail
+
+    # Args bounds check (excessive depth)
+    deep = {"a": {"b": {"c": {"d": 1}}}}
+    obj = {"tool_name": "test", "call_ref": "ref-1", "args": deep}
+    cfg_deep = ValidationConfig(max_args_depth=2)
+    event, code, detail = build_tool_call(obj, env, cfg_deep)
+    assert event is None
+    assert code == ValidationErrorCode.EXCESSIVE_DEPTH
+
+
+def test_build_tool_result_edge_cases() -> None:
+    """Test build_tool_result with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.builders import EventEnvelope, ValidationConfig, build_tool_result
+
+    base = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    env = EventEnvelope(
+        schema_version=1,
+        call_id="test-call",
+        seq=1,
+        ts=base,
+        ts_raw=base.isoformat(),
+        digest="d",
+        synthesized_seq=True,
+    )
+    cfg = ValidationConfig()
+
+    # Missing call_ref
+    obj = {"ok": True, "result": {}}
+    event, code, detail = build_tool_result(obj, env, cfg)
+    assert event is None
+    assert "call_ref must be non-empty" in detail
+
+    # Empty call_ref
+    obj = {"call_ref": "", "ok": True, "result": {}}
+    event, code, detail = build_tool_result(obj, env, cfg)
+    assert event is None
+    assert "call_ref must be non-empty" in detail
+
+    # Invalid ok (not boolean)
+    obj = {"call_ref": "ref-1", "ok": "true", "result": {}}
+    event, code, detail = build_tool_result(obj, env, cfg)
+    assert event is None
+    assert "ok must be a boolean" in detail
+
+    # Result bounds check (excessive depth)
+    deep = {"a": {"b": {"c": {"d": 1}}}}
+    obj = {"call_ref": "ref-1", "ok": True, "result": deep}
+    cfg_deep = ValidationConfig(max_args_depth=2)
+    event, code, detail = build_tool_result(obj, env, cfg_deep)
+    assert event is None
+    assert code == ValidationErrorCode.EXCESSIVE_DEPTH
+
+
+def test_build_transfer_or_end_edge_cases() -> None:
+    """Test build_transfer_or_end with various edge cases."""
+    from datetime import UTC, datetime
+
+    from voxguard.schema.builders import EventEnvelope, build_transfer_or_end
+
+    base = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    env = EventEnvelope(
+        schema_version=1,
+        call_id="test-call",
+        seq=1,
+        ts=base,
+        ts_raw=base.isoformat(),
+        digest="d",
+        synthesized_seq=True,
+    )
+
+    # Transfer: invalid target
+    obj = {"target": "invalid", "reason": "test"}
+    event, code, detail = build_transfer_or_end("transfer", obj, env)
+    assert event is None
+    assert "target must be human/queue" in detail
+
+    # Transfer: missing target
+    obj = {"reason": "test"}
+    event, code, detail = build_transfer_or_end("transfer", obj, env)
+    assert event is None
+    assert "target must be human/queue" in detail
+
+    # Transfer: empty target
+    obj = {"target": "", "reason": "test"}
+    event, code, detail = build_transfer_or_end("transfer", obj, env)
+    assert event is None
+    assert "target must be human/queue" in detail
+
+    # Transfer: missing reason
+    obj = {"target": "human"}
+    event, code, detail = build_transfer_or_end("transfer", obj, env)
+    assert event is None
+    assert "reason must be non-empty" in detail
+
+    # Transfer: empty reason
+    obj = {"target": "human", "reason": ""}
+    event, code, detail = build_transfer_or_end("transfer", obj, env)
+    assert event is None
+    assert "reason must be non-empty" in detail
+
+    # Call ended: invalid reason
+    obj = {"reason": "invalid_reason"}
+    event, code, detail = build_transfer_or_end("call_ended", obj, env)
+    assert event is None
+    assert "reason must be in" in detail
+
+    # Call ended: missing reason
+    obj = {}
+    event, code, detail = build_transfer_or_end("call_ended", obj, env)
+    assert event is None
+    assert "reason must be in" in detail

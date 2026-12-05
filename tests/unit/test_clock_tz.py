@@ -95,3 +95,106 @@ def test_zone_validation_and_rolling_window() -> None:
     ts = datetime(2026, 12, 10, 12, 0, tzinfo=ist)
     win = rolling_window_start(ts, days=7)
     assert win == datetime(2026, 12, 3, 6, 30, tzinfo=UTC)
+
+
+def test_manual_clock_default_and_set_time() -> None:
+    """Test ManualClock default initial_utc and set_time validation."""
+    # Default initial_utc
+    clock = ManualClock()
+    assert clock.now_utc() == datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+    assert clock.monotonic() == 0.0
+
+    # set_time with valid timezone-aware datetime
+    clock.set_time(datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC))
+    assert clock.now_utc() == datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC)
+
+    # set_time with non-UTC timezone
+    from datetime import timedelta, timezone
+
+    clock.set_time(datetime(2026, 12, 4, 7, 0, 0, tzinfo=timezone(timedelta(hours=-5))))
+    assert clock.now_utc() == datetime(2026, 12, 4, 12, 0, 0, tzinfo=UTC)
+
+    # set_time with naive datetime should raise
+    with pytest.raises(ValueError, match="timezone-aware"):
+        clock.set_time(datetime(2026, 12, 4, 12, 0, 0))
+
+    # ManualClock with naive initial_utc should raise
+    with pytest.raises(ValueError, match="timezone-aware"):
+        ManualClock(datetime(2026, 12, 3, 10, 0, 0))
+
+
+def test_resolve_zone_invalid() -> None:
+    """Test resolve_zone with invalid timezone names."""
+    with pytest.raises(ValueError, match="Invalid IANA time zone"):
+        resolve_zone("")
+    with pytest.raises(ValueError, match="Invalid IANA time zone"):
+        resolve_zone(None)
+    with pytest.raises(ValueError, match="Invalid IANA time zone"):
+        resolve_zone(123)
+    with pytest.raises(ValueError, match="Unknown IANA time zone"):
+        resolve_zone("Invalid/Timezone")
+
+
+def test_is_within_calling_hours_validation() -> None:
+    """Test is_within_calling_hours parameter validation."""
+    ts = datetime(2026, 12, 3, 10, 0, 0, tzinfo=UTC)
+
+    # Invalid start_hour
+    with pytest.raises(ValueError, match="Calling hours must be in 0..23"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=24, end_hour=19)
+    with pytest.raises(ValueError, match="Calling hours must be in 0..23"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=-1, end_hour=19)
+
+    # Invalid end_hour
+    with pytest.raises(ValueError, match="Calling hours must be in 0..23"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=24)
+    with pytest.raises(ValueError, match="Calling hours must be in 0..23"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=-1)
+
+    # Invalid start_minute
+    with pytest.raises(ValueError, match="Calling minutes must be in 0..59"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=19, start_minute=60)
+    with pytest.raises(ValueError, match="Calling minutes must be in 0..59"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=19, start_minute=-1)
+
+    # Invalid end_minute
+    with pytest.raises(ValueError, match="Calling minutes must be in 0..59"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=19, end_minute=60)
+    with pytest.raises(ValueError, match="Calling minutes must be in 0..59"):
+        is_within_calling_hours(ts, "Asia/Kolkata", start_hour=8, end_hour=19, end_minute=-1)
+
+
+def test_is_within_calling_hours_overnight() -> None:
+    """Test is_within_calling_hours with overnight window (start > end)."""
+    # Window 22:00 to 06:00 (overnight) in IST
+    # 22:00 IST = 16:30 UTC, 06:00 IST = 00:30 UTC
+    # 23:00 UTC = 04:30 IST (inside - between 22:00 and 06:00)
+    ts_inside = datetime(2026, 12, 3, 23, 0, 0, tzinfo=UTC)
+    assert is_within_calling_hours(ts_inside, "Asia/Kolkata", start_hour=22, end_hour=6)
+
+    # 00:00 UTC = 05:30 IST (inside - before 06:00)
+    ts_inside2 = datetime(2026, 12, 4, 0, 0, 0, tzinfo=UTC)
+    assert is_within_calling_hours(ts_inside2, "Asia/Kolkata", start_hour=22, end_hour=6)
+
+    # 01:00 UTC = 06:30 IST (outside - after 06:00)
+    ts_outside = datetime(2026, 12, 4, 1, 0, 0, tzinfo=UTC)
+    assert not is_within_calling_hours(ts_outside, "Asia/Kolkata", start_hour=22, end_hour=6)
+
+    # 12:00 UTC = 17:30 IST (outside)
+    ts_outside2 = datetime(2026, 12, 3, 12, 0, 0, tzinfo=UTC)
+    assert not is_within_calling_hours(ts_outside2, "Asia/Kolkata", start_hour=22, end_hour=6)
+
+
+def test_rolling_window_validation() -> None:
+    """Test rolling_window_start validation."""
+    ts = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
+
+    # Naive datetime should raise
+    with pytest.raises(ValueError, match="timezone-aware"):
+        rolling_window_start(datetime(2026, 12, 10, 12, 0, 0), days=7)
+
+    # days <= 0 should raise
+    with pytest.raises(ValueError, match="days must be positive"):
+        rolling_window_start(ts, days=0)
+    with pytest.raises(ValueError, match="days must be positive"):
+        rolling_window_start(ts, days=-1)

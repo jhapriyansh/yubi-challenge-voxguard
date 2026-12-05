@@ -12,7 +12,7 @@ from voxguard.gen.corpus_config import (
     GenerationConfig,
     _deterministic_seed,
 )
-from voxguard.gen.corpus_events import _generate_call as _generate_call_helper
+from voxguard.gen.corpus_events import _create_call_events as _generate_call_helper
 from voxguard.gen.injectors import inject_violations, list_available_injectors
 from voxguard.gen.personas import Persona
 from voxguard.gen.personas import get_persona as get_persona_full
@@ -51,11 +51,10 @@ def _generate_single_call(
         - List of intent names used in order
     """
     import random
-    from datetime import datetime
 
-    random.seed(seed)
-    base_time = datetime(2026, 12, 3, 10, 0, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
-    events = _generate_call_helper(call_idx, seed, base_time)
+    r = random.Random(seed)
+    call_id = f"gen-{call_idx:06d}"
+    events = _generate_call_helper(call_idx, call_id, base_time, r)
 
     # Convert events to dicts for JSON serialization
     events_dict = [event_to_dict(event) for event in events]

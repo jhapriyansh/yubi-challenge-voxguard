@@ -13,8 +13,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from voxguard.chaos import ChaosConfig, ChaosHarness
 from voxguard.engine import StreamingAuditor
 from voxguard.gen.obfuscate import (
@@ -399,13 +397,8 @@ class TestMalformedUTF8:
 
 
 class TestConcurrentIngestion:
-    """Test concurrent ingestion stress.
+    """Test concurrent ingestion stress."""
 
-    These tests are marked as expected failures because the sharded pipeline
-    is still under development.
-    """
-
-    @pytest.mark.xfail(reason="Sharded pipeline not fully implemented")
     def test_concurrent_shards(self) -> None:
         """Multiple threads ingesting events should not cause data corruption."""
         from voxguard.bench.workloads import flatten_workload, generate_synthetic_workload
@@ -434,7 +427,6 @@ class TestConcurrentIngestion:
             with contextlib.suppress(OSError):
                 os.unlink(db_path)
 
-    @pytest.mark.xfail(reason="Sharded pipeline not fully implemented")
     def test_chaos_concurrent(self) -> None:
         """Chaos injection with concurrent processing."""
         from voxguard.bench.workloads import flatten_workload, generate_synthetic_workload

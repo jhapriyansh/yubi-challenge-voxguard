@@ -48,7 +48,10 @@ def load_events_from_jsonl(path: Path) -> list[CanonicalEvent]:
             line = line.strip()
             if not line:
                 continue
-            raw = json.loads(line)
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError:
+                continue
             vr = parse_event_dict(raw, config=cfg)
             if vr.ok and vr.event is not None:
                 events.append(vr.event)

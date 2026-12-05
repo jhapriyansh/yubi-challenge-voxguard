@@ -179,11 +179,28 @@ def compute_body_digest(raw_obj: dict[str, object]) -> str:
 
 def event_to_dict(event: CanonicalEvent) -> dict[str, object]:
     """Convert a CanonicalEvent to a JSON-serializable dictionary."""
+
+    def _convert(obj: object) -> object:
+        if isinstance(obj, datetime):
+            return obj.isoformat()
+        if hasattr(obj, "__dict__"):
+            return {k: _convert(v) for k, v in obj.__dict__.items()}
+        if hasattr(obj, "__slots__"):
+            return {slot: _convert(getattr(obj, slot)) for slot in obj.__slots__}
+        if isinstance(obj, dict):
+            return {k: _convert(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_convert(v) for v in obj]
+        return obj
+
+    # Handle frozen dataclasses (slots=True) which don't have __dict__
     if hasattr(event, "__dict__"):
         data = event.__dict__.copy()
-        # Convert datetime to ISO format string
-        for key, value in data.items():
-            if isinstance(value, datetime):
-                data[key] = value.isoformat()
-        return data
-    return event if isinstance(event, dict) else {}
+    elif hasattr(event, "__slots__"):
+        data = {slot: getattr(event, slot) for slot in event.__slots__}
+    else:
+        return event if isinstance(event, dict) else {}
+    # Recursively convert datetimes and nested dataclasses
+    result = _convert(data)
+    assert isinstance(result, dict)
+    return result

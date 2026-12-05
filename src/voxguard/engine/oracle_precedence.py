@@ -10,7 +10,6 @@ from voxguard.engine.oracle_detectors import (
 from voxguard.engine.oracle_precedence_check import (
     _check_amount_mismatch,
 )
-from voxguard.engine.oracle_precedence_third import _eval_third_party_disclosure
 from voxguard.engine.oracle_precedence_verify import _eval_verify_before_disclose
 
 
@@ -52,14 +51,11 @@ def _eval_precedence_rule(
         str(params.get("match_amount_field")) if params.get("match_amount_field") else None
     )
 
-    # Special handling for R-010 (verify before disclose) and R-011 (third party disclosure)
+    # Special handling for R-010 (verify before disclose)
     if rule.spec.id == "R-010":
         _eval_verify_before_disclose(
             rule, state, events, turns, findings, rule_verdicts, call_id, pack
         )
-        return
-    if rule.spec.id == "R-011":
-        _eval_third_party_disclosure(rule, state, turns, findings, rule_verdicts, call_id, pack)
         return
 
     rule_c = rule  # type: ignore
