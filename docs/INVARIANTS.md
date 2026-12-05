@@ -44,3 +44,23 @@ voxguard check-invariants
 ```
 
 Outputs a table with all 15 invariants, their test names, and pass/fail status.
+
+## Test Mapping
+
+| Invariant | Test File | Test Function |
+|-----------|-----------|---------------|
+| INV-01 | `tests/invariants/test_oracle_equivalence.py` | `test_oracle_equivalence_on_fixtures` |
+| INV-02 | `tests/invariants/test_oracle_equivalence.py` | `test_oracle_equivalence_permutations` |
+| INV-03 | `tests/invariants/test_oracle_equivalence.py` | `test_oracle_equivalence_duplicates` |
+| INV-04 | `tests/invariants/test_oracle_equivalence.py` | `test_oracle_equivalence_drops` |
+| INV-05 | `tests/unit/test_pii.py` | all |
+| INV-06 | `tests/unit/test_streaming_engine.py` | `test_all_p0_rule_fixtures...` |
+| INV-07 | `tests/unit/test_streaming_engine.py` | `test_dedupe_conflict...` |
+| INV-08 | `tests/unit/test_streaming_engine.py` | `test_streaming_s0_emission...` |
+| INV-09 | `tests/unit/test_streaming_engine.py` | `test_dedupe_conflict...` |
+| INV-10 | `tests/unit/test_streaming_engine.py` | `test_all_p0_rule_fixtures...` |
+| INV-11 | `tests/unit/test_pii.py` | `test_redact_never_leaks...` |
+| INV-12 | `tests/unit/test_streaming_engine.py` | `test_streaming_s0_emission...` |
+| INV-13 | `tests/unit/test_adversarial.py` | `TestObfuscationInvariance` |
+| INV-14 | `tests/unit/test_adversarial.py` | `TestPromptInjectionInertness` |
+| INV-15 | `tests/unit/test_adversarial.py` | `TestReDoSLinearTime` |
