@@ -2,7 +2,7 @@ Submission Header: Problem 4 – AI Voice Agent Safety & Invariant Verification
 Candidate Name: Priyanshu Kumar Jha
 Institution & Roll Identifier: Vellore Institute of Technology, Chennai | 23BCE1554
 GitHub Repository Link: https://github.com/jhapriyansh/voxguard
-Target Commit Hash: 380d2951c6d5ec8699dd8c169b6516519607373a
+Target Commit Hash: 561c4b5ab189f20a8291049ee09444b51ee5f4ac
 
 *(Note: Frozen tag commit `F` differs from code-complete commit `C` only in this header's Target Commit Hash line.)*
 
