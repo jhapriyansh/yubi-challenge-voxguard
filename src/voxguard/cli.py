@@ -36,6 +36,68 @@ def _run_policy_lint(args: argparse.Namespace) -> int:
     return EXIT_POLICY_LINT
 
 
+def _add_common_args(parser: argparse.ArgumentParser) -> None:
+    """Add common arguments to a subparser."""
+    parser.add_argument(
+        "--pack",
+        default=str(DEFAULT_PACK_REL),
+        help="Path to the YAML policy pack.",
+    )
+    parser.add_argument(
+        "--repo-root",
+        default=None,
+        help="Repository root used to resolve relative fixture paths.",
+    )
+
+
+def _add_lint_parser(subparsers: argparse._SubParsersAction) -> None:
+    """Add policy-lint subparser."""
+    lint_p = subparsers.add_parser("policy-lint", help="Lint a YAML policy pack.")
+    lint_p.add_argument(
+        "--pack",
+        default=str(DEFAULT_PACK_REL),
+        help="Path to the YAML policy pack.",
+    )
+    lint_p.add_argument(
+        "--repo-root",
+        default=None,
+        help="Repository root used to resolve relative fixture paths.",
+    )
+
+
+def _add_audit_parser(subparsers: argparse._SubParsersAction) -> None:
+    """Add audit subparser."""
+    audit_p = subparsers.add_parser("audit", help="Audit canonical JSONL files for compliance.")
+    audit_p.add_argument(
+        "input",
+        help="Path to a canonical JSONL file or directory containing JSONL/JSON files.",
+    )
+    _add_common_args(audit_p)
+    audit_p.add_argument(
+        "--output",
+        "-o",
+        default=None,
+        help="Output file path for JSON results (default: stdout).",
+    )
+
+
+def _add_subcommand_parsers(subparsers: argparse._SubParsersAction) -> None:
+    """Add subcommand parsers."""
+    from voxguard.cli_demo import add_demo_parser as _add_demo_parser
+    from voxguard.cli_eval import add_eval_parser as _add_eval_parser
+    from voxguard.cli_gen import add_gen_parser as _add_gen_parser
+
+    _add_demo_parser(subparsers)
+    _add_gen_parser(subparsers)
+    _add_eval_parser(subparsers)
+
+    # check-invariants subcommand
+    subparsers.add_parser(
+        "check-invariants",
+        help="Run invariant checks and print status table.",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level VoxGuard CLI argument parser."""
     parser = argparse.ArgumentParser(
@@ -49,39 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command")
 
-    lint_p = subparsers.add_parser("policy-lint", help="Lint a YAML policy pack.")
-    lint_p.add_argument(
-        "--pack",
-        default=str(DEFAULT_PACK_REL),
-        help="Path to the YAML policy pack.",
-    )
-    lint_p.add_argument(
-        "--repo-root",
-        default=None,
-        help="Repository root used to resolve relative fixture paths.",
-    )
-
-    audit_p = subparsers.add_parser("audit", help="Audit canonical JSONL files for compliance.")
-    audit_p.add_argument(
-        "input",
-        help="Path to a canonical JSONL file or directory containing JSONL/JSON files.",
-    )
-    audit_p.add_argument(
-        "--pack",
-        default=str(DEFAULT_PACK_REL),
-        help="Path to the YAML policy pack.",
-    )
-    audit_p.add_argument(
-        "--repo-root",
-        default=None,
-        help="Repository root used to resolve relative fixture paths.",
-    )
-    audit_p.add_argument(
-        "--output",
-        "-o",
-        default=None,
-        help="Output file path for JSON results (default: stdout).",
-    )
+    _add_lint_parser(subparsers)
+    _add_audit_parser(subparsers)
 
     from voxguard.cli_demo import add_demo_parser as _add_demo_parser
     from voxguard.cli_eval import add_eval_parser as _add_eval_parser
@@ -90,6 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_demo_parser(subparsers)
     _add_gen_parser(subparsers)
     _add_eval_parser(subparsers)
+
+    # check-invariants subcommand
+    subparsers.add_parser(
+        "check-invariants",
+        help="Run invariant checks and print status table.",
+    )
 
     return parser
 
@@ -116,6 +153,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from voxguard.cli_eval import run_eval
 
         return run_eval(args)
+    if args.command == "check-invariants":
+        from voxguard.cli_check_invariants import check_invariants
+
+        return check_invariants()
     if args.command is None:
         parser.print_help()
     return EXIT_OK
