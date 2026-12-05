@@ -24,6 +24,11 @@ out/
 coverage.xml
 htmlcov/
 
+# Generated test outputs & sample data
+tests/tmp_gen_out*/
+src/voxguard/sample/sample.jsonl
+src/voxguard/sample/sample_metadata.jsonl
+
 # OS & environment
 .DS_Store
 .env
