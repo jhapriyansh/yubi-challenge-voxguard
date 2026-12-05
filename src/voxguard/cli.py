@@ -50,7 +50,7 @@ def _add_common_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_lint_parser(subparsers: argparse._SubParsersAction) -> None:
+def _add_lint_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Add policy-lint subparser."""
     lint_p = subparsers.add_parser("policy-lint", help="Lint a YAML policy pack.")
     lint_p.add_argument(
@@ -65,7 +65,7 @@ def _add_lint_parser(subparsers: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_audit_parser(subparsers: argparse._SubParsersAction) -> None:
+def _add_audit_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Add audit subparser."""
     audit_p = subparsers.add_parser("audit", help="Audit canonical JSONL files for compliance.")
     audit_p.add_argument(
@@ -81,7 +81,9 @@ def _add_audit_parser(subparsers: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_subcommand_parsers(subparsers: argparse._SubParsersAction) -> None:
+def _add_subcommand_parsers(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
     """Add subcommand parsers."""
     from voxguard.cli_demo import add_demo_parser as _add_demo_parser
     from voxguard.cli_eval import add_eval_parser as _add_eval_parser
