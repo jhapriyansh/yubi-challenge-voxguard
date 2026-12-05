@@ -10,7 +10,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import psutil  # type: ignore[import-untyped]
+try:
+    import psutil
+except ImportError:
+    psutil = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,12 +61,15 @@ def capture_environment() -> EnvironmentMetadata:
     """Capture current environment metadata."""
     # CPU info
     cpu_model = platform.processor() or "unknown"
-    cpu_cores = psutil.cpu_count(logical=False) or 1
-    cpu_threads = psutil.cpu_count(logical=True) or 1
-
-    # Memory
-    ram = psutil.virtual_memory()
-    ram_total_gb = round(ram.total / (1024**3), 2)
+    if psutil is not None:
+        cpu_cores = psutil.cpu_count(logical=False) or 1
+        cpu_threads = psutil.cpu_count(logical=True) or 1
+        ram = psutil.virtual_memory()
+        ram_total_gb = round(ram.total / (1024**3), 2)
+    else:
+        cpu_cores = os.cpu_count() or 1
+        cpu_threads = os.cpu_count() or 1
+        ram_total_gb = 0.0
 
     # OS
     os_name = platform.system()

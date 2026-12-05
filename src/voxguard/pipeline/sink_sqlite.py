@@ -185,7 +185,7 @@ class SqliteSink:
     def write_call(self, verdict: CallVerdict) -> None:
         """Insert or update call record with final verdict."""
         conn = self._get_conn()
-        json.dumps(verdict.rule_verdicts)  # We don't have full CRM in verdict
+        json.dumps(dict(verdict.rule_verdicts))  # We don't have full CRM in verdict
         # We need to extract call_started info from findings or pass separately
         # For now, store what we have in the verdict
         conn.execute(
