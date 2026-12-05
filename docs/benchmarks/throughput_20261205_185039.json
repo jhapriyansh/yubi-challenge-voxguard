@@ -1,0 +1,47 @@
+{
+  "aggregate": {
+    "1": {
+      "calls_per_second": {
+        "mean": 199.43394165753713,
+        "min": 199.43394165753713,
+        "max": 199.43394165753713
+      },
+      "events_per_second": {
+        "mean": 1994.3394165753714,
+        "min": 1994.3394165753714,
+        "max": 1994.3394165753714
+      }
+    },
+    "2": {
+      "calls_per_second": {
+        "mean": 228.59388302199338,
+        "min": 228.59388302199338,
+        "max": 228.59388302199338
+      },
+      "events_per_second": {
+        "mean": 2285.938830219934,
+        "min": 2285.938830219934,
+        "max": 2285.938830219934
+      }
+    },
+    "4": {
+      "calls_per_second": {
+        "mean": 233.67758876169142,
+        "min": 233.67758876169142,
+        "max": 233.67758876169142
+      },
+      "events_per_second": {
+        "mean": 2336.775887616914,
+        "min": 2336.775887616914,
+        "max": 2336.775887616914
+      }
+    }
+  },
+  "headroom": {
+    "target_calls_per_day": 100000,
+    "target_avg_calls_per_sec": 1.1574074074074074,
+    "target_10x_peak_calls_per_sec": 11.574074074074074,
+    "target_avg_events_per_sec": 46,
+    "target_10x_peak_events_per_sec": 460
+  }
+}

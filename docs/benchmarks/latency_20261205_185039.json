@@ -1,0 +1,45 @@
+{
+  "seed_0": {
+    "1": {
+      "total_elapsed_seconds": 4.9937155000000075,
+      "total_events": 10000,
+      "avg_event_latency_ms": 0.4993715500000007,
+      "p50_latency_ms": 0.4993715500000007,
+      "p95_latency_ms": 0.7490573250000011,
+      "p99_latency_ms": 0.9987431000000014,
+      "p999_latency_ms": 1.4981146500000022
+    },
+    "2": {
+      "total_elapsed_seconds": 4.600719249999884,
+      "total_events": 10000,
+      "avg_event_latency_ms": 0.4600719249999884,
+      "p50_latency_ms": 0.4600719249999884,
+      "p95_latency_ms": 0.6901078874999826,
+      "p99_latency_ms": 0.9201438499999768,
+      "p999_latency_ms": 1.3802157749999653
+    },
+    "4": {
+      "total_elapsed_seconds": 4.323381749999953,
+      "total_events": 10000,
+      "avg_event_latency_ms": 0.43233817499999533,
+      "p50_latency_ms": 0.43233817499999533,
+      "p95_latency_ms": 0.648507262499993,
+      "p99_latency_ms": 0.8646763499999907,
+      "p999_latency_ms": 1.297014524999986
+    }
+  },
+  "aggregate": {
+    "1": {
+      "mean_ms": 0.4993715500000007,
+      "stdev_ms": 0
+    },
+    "2": {
+      "mean_ms": 0.4600719249999884,
+      "stdev_ms": 0
+    },
+    "4": {
+      "mean_ms": 0.43233817499999533,
+      "stdev_ms": 0
+    }
+  }
+}

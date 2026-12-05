@@ -1,0 +1,36 @@
+{
+  "seed_0": {
+    "duplicates_10pct": {
+      "calls_processed": 1000,
+      "findings_written": 18766
+    },
+    "duplicates_30pct": {
+      "calls_processed": 1000,
+      "findings_written": 19097
+    },
+    "reorder_window_4": {
+      "calls_processed": 1000,
+      "findings_written": 18537
+    },
+    "reorder_window_16": {
+      "calls_processed": 1000,
+      "findings_written": 18537
+    },
+    "drops_5pct": {
+      "calls_processed": 1000,
+      "findings_written": 18625
+    },
+    "drops_10pct": {
+      "calls_processed": 1000,
+      "findings_written": 18666
+    },
+    "combined_light": {
+      "calls_processed": 1000,
+      "findings_written": 18757
+    },
+    "combined_heavy": {
+      "calls_processed": 1000,
+      "findings_written": 18862
+    }
+  }
+}
